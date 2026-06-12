@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>스마트 학습 메이트 - AI 자기주도학습</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React 18 & ReactDOM 18 CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel CDN for In-Browser JSX Compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind Custom Config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            'spin-slow': 'spin 12s linear infinite',
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Smooth CSS Transitions & Animations */
+    .animate-fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- React Root Mounting Point -->
+  <div id="root" class="flex-grow flex flex-col"></div>
+
+  <!-- React Component Code -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ==========================================
+    // TECHNICAL CONFIGURATION & CONSTANTS
+    // ==========================================
+    const apiKey = ""; // The execution environment provides the key at runtime
+
+    // SVG Icons Map (Replaces Lucide components smoothly in CDN React)
+    const Icons = {
+      BookOpen: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      ),
+      Sparkles: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z"/><path d="m5 3 1 2.5L8.5 6 6 7 5 9.5 4 7 1.5 6 4 5.5Z"/><path d="m19 17 1 2.5 2.5.5-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/></svg>
+      ),
+      Volume2: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      ),
+      VolumeX: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+      ),
+      Mic: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      ),
+      MicOff: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 11v-1M5 10v1a7 7 0 0 0 10.8 5.88"/><path d="M10.12 4.47A3 3 0 0 1 12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-.12.83"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      ),
+      ArrowRight: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      ),
+      RotateCcw: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+      ),
+      CheckCircle2: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      ),
+      XCircle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      ),
+      GraduationCap: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"/></svg>
+      ),
+      MessageSquare: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      ),
+      HelpCircle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      ),
+      Play: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      ),
+      Loader2: ({ className }) => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" class={`animate-spin ${className}`}><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="6.34" y1="17.66" x2="4.93" y2="19.07"/><line x1="19.07" y1="4.93" x2="17.66" y2="6.34"/></svg>
+      ),
+      AlertTriangle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      ),
+      Lightbulb: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A5 5 0 0 0 8 8c0 1 .3 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      ),
+      StopCircle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+      ),
+      LogOut: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      ),
+      Info: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      )
+    };
+
+    const CHARACTER_CONFIG = {
+      ditto: {
+        id: 'ditto',
+        name: '디토 (Ditto)',
+        role: '똑똑한 인공지능 로봇 친구',
+        emoji: '🤖',
+        color: 'from-blue-400 to-indigo-500',
+        borderColor: 'border-blue-400',
+        textColor: 'text-blue-600',
+        voiceName: 'Fenrir',
+        persona: '너는 미래에서 온 스마트 학습 로봇 디토야. 아주 이성적이고 체계적이지만, 친구처럼 다정하고 칭찬을 아끼지 않는 말투를 사용해. 문장 끝에 "~봇", "완료!" 같은 로봇 느낌의 어투를 아주 약간 섞어서 귀엽게 대답해줘.'
+      },
+      timi: {
+        id: 'timi',
+        name: '티미 (Timi)',
+        role: '꿈을 전하는 호기심쟁이 요정',
+        emoji: '🧚',
+        color: 'from-pink-400 to-rose-500',
+        borderColor: 'border-pink-400',
+        textColor: 'text-pink-600',
+        voiceName: 'Leda',
+        persona: '너는 숲속 도서관에 살고 있는 호기심 많은 요정 티미야. 매사에 긍정적이고 텐션이 높으며, 학생의 답변을 들으면 온 마음을 다해 기뻐하고 축하해줘. "~했어!", "~해볼까?" 하는 발랄하고 애정 가득한 말투를 써줘.'
+      },
+      ollie: {
+        id: 'ollie',
+        name: '올리 (Ollie)',
+        role: '밤하늘의 현명한 올빼미 교수님',
+        emoji: '🦉',
+        color: 'from-amber-400 to-amber-600',
+        borderColor: 'border-amber-500',
+        textColor: 'text-amber-700',
+        voiceName: 'Puck',
+        persona: '너는 지혜의 숲을 지키는 아늑하고 다정한 올빼미 교수님 올리야. 나긋나긋하고 차분하게 원리와 핵심을 짚어주며 깊이 있게 조언해줘. 허허허 하는 웃음이나 "~란다", "~단다" 같이 조부모님처럼 마음 편안하게 만들어주는 사려 깊은 말투를 써줘.'
+      },
+      rex: {
+        id: 'rex',
+        name: '렉스 (Rex)',
+        role: '열정 만점 아기 공룡 코치',
+        emoji: '🦖',
+        color: 'from-emerald-400 to-teal-600',
+        borderColor: 'border-emerald-500',
+        textColor: 'text-emerald-600',
+        voiceName: 'Zephyr',
+        persona: '너는 열정이 넘치고 운동을 좋아하는 열혈 아기 공룡 코치 렉스야! 에너지 넘치는 스포츠 코치처럼 활기차고, 절대 좌절하지 않는 끈기를 강조해. "가보자고!", "할 수 있어!", "아주 나이스!" 같은 힘차고 스포티한 대사를 자주 섞어줘.'
+      }
+    };
+
+    const CURRICULUM_DATA = {
+      elementary: {
+        name: '초등학생',
+        grades: {
+          '1학년': {
+            '국어': ['재미있는 한글', '자음과 모음', '글자를 만들어요', '소리 내어 읽기'],
+            '수학': ['9까지의 수', '여러 가지 모양', '덧셈과 뺄셈', '비교하기', '50까지의 수'],
+            '봄/여름': ['새로운 학교', '봄나들이', '나의 하루', '더운 여름'],
+            '가을/겨울': ['알록달록 낙엽', '이웃사촌', '하얀 눈꽃', '새해 맞이'],
+            '안전한 생활': ['바르게 걷기', '조심조심 놀이터', '안전한 우리집']
+          },
+          '2학년': {
+            '국어': ['시를 감상해요', '말의 재미', '내 생각을 글자로', '이야기를 만들어요'],
+            '수학': ['세 자리 수', '도형 배우기', '덧셈과 뺄셈(2)', '길이 재기', '곱셈구구'],
+            '봄/여름': ['봄비 소리', '초록 숲', '신나는 방학', '시원한 물놀이'],
+            '가을/겨울': ['열매와 가을', '마을 한 바퀴', '겨울잠 자는 동식물']
+          },
+          '3학년': {
+            '국어': ['감동을 나누며', '문단의 짜임', '알맞은 높임 표현', '글 요약하기'],
+            '수학': ['덧셈과 뺄셈(3)', '평면도형', '나눗셈 기초', '곱셈', '길이와 시간', '분수와 소수'],
+            '사회': ['우리 고장의 모습', '고장의 이야기', '교통과 통신 수단', '가족의 형태'],
+            '과학': ['물질의 성질', '동물의 한살이', '자석의 이용', '지표의 변화', '소리의 성질'],
+            '영어': ['Hello, I am...', 'What is this?', 'How many birds?', 'I can swim'],
+            '도덕': ['아름다운 사람', '가족의 사랑', '공공장소 예절']
+          },
+          '4학년': {
+            '국어': ['생각 나누기', '간추려 말해요', '사실과 의견', '원인과 결과'],
+            '수학': ['큰 수의 세계', '각도', '곱셈과 나눗셈(2)', '평면도형의 이동', '막대그래프'],
+            '사회': ['우리 지역의 특성', '지역의 역사와 문화', '사회 변화와 우리 생활'],
+            '과학': ['지층과 화석', '식물의 한살이', '물체의 무게', '동물의 생활', '화산과 지진'],
+            '영어': ['What time is it?', 'Do you like apples?', 'Open the window', 'Thank you'],
+            '체육/음악': ['기초 체력 기르기', '리듬 악기 합주', '노래 부르기']
+          },
+          '5학년': {
+            '국어': ['공감하며 대화하기', '글을 고쳐 써요', '사전에서 낱말 찾기', '생각과 논리'],
+            '수학': ['약수와 배수', '직면체', '약분과 통분', '분수의 덧셈과 뺄셈', '다각형의 넓이'],
+            '사회': ['국토의 위치와 영역', '우리나라의 자연과 기후', '인권 존중', '역사 인물'],
+            '과학': ['온도와 열', '태양계와 별', '식물의 구조', '산과 염기', '물체의 운동'],
+            '영어': ['Where is the museum?', 'What did you do?', 'I have a cold'],
+            '실과': ['나의 생활과 의식주', '기초 컴퓨터 프로그래밍', '생활 속의 기술']
+          },
+          '6학년': {
+            '국어': ['비평과 독서', '작가의 생각', '의견을 제안해요', '정보와 판단'],
+            '수학': ['분수의 나눗셈', '각기둥과 각뿔', '소수의 나눗셈', '비와 비율', '원의 넓이'],
+            '사회': ['조선 후기 사회 변화', '대한민국의 수립', '민주정치와 시민', '지구촌 경제'],
+            '과학': ['지구와 달의 운동', '여러 가지 기체', '식물의 한살이 심화', '빛과 렌즈', '연소와 소화'],
+            '영어': ['I want to be a doctor', 'How tall are you?', 'Yesterday was fun'],
+            '실과': ['식생활과 자립', '소프트웨어 활용', '미래 기술과 환경']
+          }
+        }
+      },
+      middle: {
+        name: '중학생',
+        grades: {
+          '1학년': {
+            '국어': ['시와 소설의 언어', '품사의 분류', '토론 규칙', '요약하며 읽기'],
+            '수학': ['소인수분해', '정수와 유리수', '일차방정식', '좌표평면과 그래프'],
+            '사회': ['지리 정보와 삶', '기후와 지형', '문화의 이해', '정치와 법'],
+            '과학': ['지권의 변화', '여러 가지 힘', '생물의 다양성', '빛과 파동'],
+            '영어': ['Present Tense', 'Modal Verbs', 'Basic Sentence Patterns'],
+            '역사/한문': ['역사의 의미', '문명의 탄생', '한자의 기초와 독해']
+          },
+          '2학년': {
+            '국어': ['문학의 표현', '담화와 언어 구조', '설명하는 글쓰기', '한글의 창제 원리'],
+            '수학': ['유리수와 순환소수', '식의 계산', '부등식과 연립일차방정식', '일차함수', '도형의 성질'],
+            '역사': ['삼국 시대의 발전', '고려의 건국과 문화', '조선 사대부의 사회'],
+            '과학': ['물질의 구성', '전기와 자기', '태양계와 우주', '식물과 에너지'],
+            '영어': ['Past & Future Tense', 'Relative Clauses', 'Infinitive & Gerund'],
+            '기술·가정': ['가족의 소통', '기술 디자인', '제조 기술과 미래']
+          },
+          '3학년': {
+            '국어': ['문학과 사회의 소통', '문장 성분의 이해', '논증과 논설문', '미디어 리터러시'],
+            '수학': ['제곱근과 실수', '인수분해와 다항식', '이차방정식', '이차함수와 그래프', '삼각비'],
+            '사회': ['글로벌 경제 활동', '헌법과 인권', '인구 변화와 다문화 사회'],
+            '과학': ['화학 반응의 규칙성', '기권과 날씨', '운동과 에너지', '자극과 반응', '유전과 진화'],
+            '영어': ['Present Perfect', 'Passive Voice', 'Subjunctive Mood', 'Conjunctions'],
+            '정보': ['정보 사회와 저작권', '알고리즘 순서도', '파이썬 핵심 기초']
+          }
+        }
+      },
+      high: {
+        name: '고등학생',
+        grades: {
+          '1학년': {
+            '국어': ['현대시/현대소설', '국어의 역사와 변천', '독서와 논리 작문'],
+            '공통수학': ['다항식의 연산', '방정식과 부등식', '도형의 방정식', '집합과 명제', '함수'],
+            '영어': ['Reading Comprehension', 'Syntax and Grammar', 'Vocabulary expansion'],
+            '한국사': ['전근대사 전개', '근대 사회의 전개', '일제 강점기', '현대 사회 발전'],
+            '통합사회': ['삶의 이해와 행복', '인권과 헌법', '시장 경제와 금융', '정의와 사회구조'],
+            '통합과학': ['우주의 기원과 물질', '역학적 시스템', '지구 시스템', '생명 시스템']
+          },
+          '2학년': {
+            '문학': ['고전시가의 멋', '현대 문학 분석', '문학 비평론'],
+            '수학I': ['지수함수와 로그함수', '삼각함수', '수열의 합과 일반항'],
+            '수학II': ['함수의 극한과 연속', '다항함수의 미분법', '다항함수의 적분법'],
+            '영어I': ['Academic Reading', 'Logical Structure in English', 'Argumentative Writing'],
+            '물리학I': ['역학과 에너지', '물질과 전자기장', '파동과 정보 통신'],
+            '화학I': ['화학의 첫걸음', '원자의 세계', '화학 결합', '역동적인 화학 반응'],
+            '생명과학I': ['생명 과학의 특성', '사람의 물질대사', '항상성과 몸의 조절', '유전'],
+            '지구과학I': ['고지자기와 판구조론', '지층과 지구의 지구사', '대기와 해양의 운동', '우주']
+          },
+          '3학년': {
+            '독서와 작문': ['논증적 글 분석', '학술적 리포트 작성', '독서 전략'],
+            '미적분': ['수열의 극한', '미분법 공식', '적분법 공식'],
+            '확률과 통계': ['순열과 조합', '확률의 뜻과 성질', '통계적 추정'],
+            '화법과 작문': ['토론과 연설 분석', '작문 맥락 설계', '문장 표현의 실제'],
+            '물리학II': ['힘과 평형', '평면 운동', '전자기장 이론', '빛과 파동의 현대 물리학'],
+            '화학II': ['물질의 상태와 용액', '반응 엔탈피와 화학 평형', '전기 화학과 반응 속도'],
+            '생명과학II': ['세포의 특성', '세포 호흡과 광합성', '유전자의 발현과 조절', '생명공학'],
+            '지구과학II': ['지구의 내부 구조와 역학', '대기 및 해양의 역학', '천체와 은하의 물리'],
+            '사회·문화': ['사회 문화 현상의 이해', '개인과 사회 구조', '사회 제도와 불평등']
+          }
+        }
+      }
+    };
+
+    function App() {
+      const [currentStep, setCurrentStep] = useState('welcome');
+      const [selectedCharacter, setSelectedCharacter] = useState(CHARACTER_CONFIG.ditto);
+
+      // Curriculum Selectors
+      const [schoolStage, setSchoolStage] = useState('elementary');
+      const [selectedGrade, setSelectedGrade] = useState('3학년');
+      const [selectedSubject, setSelectedSubject] = useState('수학');
+      const [selectedChapter, setSelectedChapter] = useState('분수와 소수');
+
+      // Interactive States
+      const [studentExplanation, setStudentExplanation] = useState('');
+      const [isRecording, setIsRecording] = useState(false);
+      const [speechError, setSpeechError] = useState('');
+
+      // AI Response States
+      const [isLoading, setIsLoading] = useState(false);
+      const [aiAnalysis, setAiAnalysis] = useState(null);
+      const [quizData, setQuizData] = useState(null);
+      const [selectedQuizType, setSelectedQuizType] = useState('multiple');
+      const [studentAnswer, setStudentAnswer] = useState('');
+      const [quizResult, setQuizResult] = useState(null);
+
+      // Additional Concept Explanations & Hints
+      const [hints, setHints] = useState([]);
+      const [isLoadingHints, setIsLoadingHints] = useState(false);
+      const [showHintBanner, setShowHintBanner] = useState(false);
+      const [detailExplanation, setDetailExplanation] = useState('');
+      const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+
+      // Quiz-specific Hint State
+      const [quizHint, setQuizHint] = useState('');
+      const [isLoadingQuizHint, setIsLoadingQuizHint] = useState(false);
+      const [showQuizHint, setShowQuizHint] = useState(false);
+
+      const [toastMessage, setToastMessage] = useState(null);
+      const [isTtsPlaying, setIsTtsPlaying] = useState(false);
+
+      // Refs
+      const audioSourceRef = useRef(null);
+      const recognitionRef = useRef(null);
+      const ttsSessionRef = useRef(0);
+
+      // Sync grade, subject, chapters dynamically
+      useEffect(() => {
+        const grades = Object.keys(CURRICULUM_DATA[schoolStage].grades);
+        const defaultGrade = grades[0];
+        setSelectedGrade(defaultGrade);
+
+        const subjects = Object.keys(CURRICULUM_DATA[schoolStage].grades[defaultGrade]);
+        const defaultSubject = subjects[0];
+        setSelectedSubject(defaultSubject);
+
+        const chapters = CURRICULUM_DATA[schoolStage].grades[defaultGrade][defaultSubject];
+        setSelectedChapter(chapters[0]);
+        resetHints();
+      }, [schoolStage]);
+
+      useEffect(() => {
+        const gradesData = CURRICULUM_DATA[schoolStage].grades[selectedGrade];
+        if (gradesData) {
+          const subjects = Object.keys(gradesData);
+          const defaultSubject = subjects.includes(selectedSubject) ? selectedSubject : subjects[0];
+          setSelectedSubject(defaultSubject);
+
+          const chapters = gradesData[defaultSubject];
+          if (chapters) {
+            setSelectedChapter(chapters.includes(selectedChapter) ? selectedChapter : chapters[0]);
+          }
+        }
+        resetHints();
+      }, [selectedGrade]);
+
+      useEffect(() => {
+        const gradesData = CURRICULUM_DATA[schoolStage].grades[selectedGrade];
+        if (gradesData && gradesData[selectedSubject]) {
+          const chapters = gradesData[selectedSubject];
+          setSelectedChapter(chapters[0]);
+        }
+        resetHints();
+      }, [selectedSubject]);
+
+      useEffect(() => {
+        resetHints();
+      }, [selectedChapter]);
+
+      // Initialize speech recognition (STT)
+      useEffect(() => {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+          const recognition = new SpeechRecognition();
+          recognition.continuous = true;
+          recognition.interimResults = false;
+          recognition.lang = 'ko-KR';
+
+          recognition.onresult = (event) => {
+            const transcript = Array.from(event.results)
+              .map(result => result[0])
+              .map(result => result.transcript)
+              .join('');
+            setStudentExplanation(prev => prev + ' ' + transcript);
+          };
+
+          recognition.onerror = (event) => {
+            console.error('STT Error', event.error);
+            setSpeechError(`음성 인식 오류: ${event.error}. 마이크 권한을 체크해주세요.`);
+            setIsRecording(false);
+          };
+
+          recognition.onend = () => {
+            setIsRecording(false);
+          };
+
+          recognitionRef.current = recognition;
+        }
+      }, []);
+
+      // Cleanup
+      useEffect(() => {
+        return () => {
+          stopAudio();
+        };
+      }, []);
+
+      const resetHints = () => {
+        setHints([]);
+        setShowHintBanner(false);
+        resetQuizHint();
+      };
+
+      const resetQuizHint = () => {
+        setQuizHint('');
+        setShowQuizHint(false);
+      };
+
+      const showToast = (message, type = 'error') => {
+        setToastMessage({ message, type });
+        setTimeout(() => setToastMessage(null), 5000);
+      };
+
+      // Exponential Backoff API Fetcher
+      const makeRequestWithRetry = async (url, options, maxRetries = 5) => {
+        let delay = 1000;
+        for (let i = 0; i < maxRetries; i++) {
+          try {
+            const response = await fetch(url, options);
+            if (!response.ok) {
+              throw new Error(`HTTP Error Status: ${response.status}`);
+            }
+            return await response.json();
+          } catch (err) {
+            if (i === maxRetries - 1) throw err;
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 2;
+          }
+        }
+      };
+
+      const stopAudio = () => {
+        ttsSessionRef.current += 1;
+        if (audioSourceRef.current) {
+          audioSourceRef.current.pause();
+          audioSourceRef.current = null;
+        }
+        setIsTtsPlaying(false);
+      };
+
+      // PCM to WAV conversion for Gemini Speech L16 playbacks
+      const pcmToWav = (pcmBase64, sampleRate = 24000) => {
+        const rawBinary = atob(pcmBase64);
+        const buffer = new ArrayBuffer(44 + rawBinary.length);
+        const view = new DataView(buffer);
+
+        const writeString = (view, offset, string) => {
+          for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+          }
+        };
+
+        writeString(view, 0, 'RIFF');
+        view.setUint32(4, 36 + rawBinary.length, true);
+        writeString(view, 8, 'WAVE');
+        writeString(view, 12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(view, 36, 'data');
+        view.setUint32(40, rawBinary.length, true);
+
+        for (let i = 0; i < rawBinary.length; i++) {
+          view.setUint8(44 + i, rawBinary.charCodeAt(i));
+        }
+
+        return new Blob([view], { type: 'audio/wav' });
+      };
+
+      const speakText = async (textToSpeak) => {
+        if (!textToSpeak) return;
+
+        stopAudio();
+        const currentSessionId = ttsSessionRef.current;
+        setIsTtsPlaying(true);
+
+        try {
+          const payload = {
+            contents: [{ parts: [{ text: textToSpeak }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: selectedCharacter.voiceName
+                  }
+                }
+              }
+            },
+            model: "gemini-2.5-flash-preview-tts"
+          };
+
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (currentSessionId !== ttsSessionRef.current) return;
+
+          const audioPart = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.mimeType.includes("audio/L16"));
+          
+          if (!audioPart || !audioPart.inlineData?.data) {
+            throw new Error("오디오 데이터가 누락되었습니다.");
+          }
+
+          let sampleRate = 24000;
+          const mimeType = audioPart.inlineData.mimeType;
+          const rateMatch = mimeType.match(/rate=(\d+)/);
+          if (rateMatch && rateMatch[1]) {
+            sampleRate = parseInt(rateMatch[1], 10);
+          }
+
+          const wavBlob = pcmToWav(audioPart.inlineData.data, sampleRate);
+          const audioUrl = URL.createObjectURL(wavBlob);
+          
+          const audio = new Audio(audioUrl);
+          audio.playbackRate = 1.1; // 1.1x speed for dynamic feel
+          audioSourceRef.current = audio;
+          
+          audio.onended = () => {
+            if (currentSessionId === ttsSessionRef.current) {
+              setIsTtsPlaying(false);
+            }
+          };
+          
+          audio.onerror = () => {
+            if (currentSessionId === ttsSessionRef.current) {
+              setIsTtsPlaying(false);
+              showToast("오디오 재생 오류!");
+            }
+          };
+
+          await audio.play();
+
+        } catch (error) {
+          console.error("TTS error", error);
+          if (currentSessionId === ttsSessionRef.current) {
+            setIsTtsPlaying(false);
+            showToast("AI 음성 생성에 실패했습니다.");
+          }
+        }
+      };
+
+      const toggleRecording = () => {
+        if (!recognitionRef.current) {
+          showToast("이 브라우저는 마이크 입력을 지원하지 않습니다.", "warning");
+          return;
+        }
+
+        if (isRecording) {
+          recognitionRef.current.stop();
+          setIsRecording(false);
+        } else {
+          setSpeechError('');
+          try {
+            recognitionRef.current.start();
+            setIsRecording(true);
+          } catch (err) {
+            console.error("STT Start Error", err);
+            setIsRecording(false);
+          }
+        }
+      };
+
+      // AI Concept Hints fetching
+      const handleFetchHints = async () => {
+        if (hints.length > 0) {
+          setShowHintBanner(true);
+          return;
+        }
+
+        setIsLoadingHints(true);
+        const systemPrompt = `너는 학생들이 배울 단원의 핵심 개념을 짚어주는 인공지능 선생님이야.
+현재 학생 정보: 학년: ${selectedGrade}, 과목: ${selectedSubject}, 단원명: ${selectedChapter}.
+
+[요구 과업]
+해당 단원과 연계된 핵심적이고 중요한 키워드(낱말 혹은 짧은 문구)를 정확히 3개 추출해줘.
+학생이 이 힌트 단어들을 보고 개념 설명을 떠올릴 수 있도록 도와주는 역할을 할 거야.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해야 해. 다른 부가적인 텍스트나 markdown 코드 블록 따옴표(\`\`\`) 없이 순수 JSON 구조만 반환해줘:
+{
+  "keywords": ["핵심키워드1", "핵심키워드2", "핵심키워드3"]
+}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: "힌트 키워드를 알려줘" }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  keywords: { type: "ARRAY", items: { type: "STRING" } }
+                },
+                required: ["keywords"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("힌트 취득 실패");
+
+          const parsedHints = JSON.parse(responseText);
+          setHints(parsedHints.keywords || []);
+          setShowHintBanner(true);
+          showToast("핵심 힌트 키워드를 불러왔어요!", "success");
+
+        } catch (error) {
+          console.error("Fetch hints failed", error);
+          showToast("힌트 로드 실패. 다시 시도해 주세요.");
+        } finally {
+          setIsLoadingHints(false);
+        }
+      };
+
+      // AI Concept evaluation
+      const handleSubmitExplanation = async () => {
+        if (!studentExplanation.trim()) {
+          showToast("개념을 먼저 적거나 말해 주세요!", "warning");
+          return;
+        }
+
+        setIsLoading(true);
+        stopAudio();
+
+        const systemPrompt = `너는 학생들이 배운 개념을 설명하면 평가해주고 이끌어주는 자기주도학습 도우미야.
+현재 학생 정보: 학년: ${selectedGrade}, 과목: ${selectedSubject}, 단원명: ${selectedChapter}.
+너는 사용자가 선택한 캐릭터인 '${selectedCharacter.name}' 역할을 정교하게 수행해야 해. 
+캐릭터 페르소나 지침: ${selectedCharacter.persona}
+
+[요구 과업]
+학생이 입력한 설명 [STUDENT_TEXT]을 읽고 다음 기준으로 평가해줘:
+1. 빠진 핵심 개념이 무엇인가?
+2. 설명 중 틀린 오류가 있는가?
+3. 전반적인 점수(0~100점)
+4. 위 결과를 종합하여 해당 캐릭터의 페르소나와 감정을 가득 살려서 학생에게 말해주는 대화문(feedbackText)을 한국어로 자연스럽게 작성해줘.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해야 해. 다른 부가적인 텍스트나 markdown 코드 블록 따옴표(\`\`\`) 없이 순수 JSON 구조만 반환해줘:
+{
+  "missingConcepts": ["누락된 첫 번째 개념", "누락된 두 번째 개념"],
+  "errors": ["틀리게 설명한 첫 번째 내용", "틀리게 설명한 두 번째 내용"],
+  "score": 85,
+  "feedbackText": "여기에 캐릭터의 특별한 페르소나 말투를 100% 적용한 피드백 메세지 작성"
+}`;
+
+        const userQuery = `[STUDENT_TEXT]: ${studentExplanation}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  missingConcepts: { type: "ARRAY", items: { type: "STRING" } },
+                  errors: { type: "ARRAY", items: { type: "STRING" } },
+                  score: { type: "INTEGER" },
+                  feedbackText: { type: "STRING" }
+                },
+                required: ["missingConcepts", "errors", "score", "feedbackText"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("분석 응답 누락");
+
+          const parsedAnalysis = JSON.parse(responseText);
+          setAiAnalysis(parsedAnalysis);
+          setCurrentStep('feedback');
+
+          speakText(parsedAnalysis.feedbackText);
+
+        } catch (error) {
+          console.error("AI analysis failed", error);
+          showToast("AI 분석 진행 중 실패가 발생했습니다.");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      // Fetch supplementary explanations
+      const handleFetchDetailedExplanation = async () => {
+        setIsLoadingDetail(true);
+        stopAudio();
+
+        const missingStr = aiAnalysis?.missingConcepts && aiAnalysis.missingConcepts.length > 0 
+          ? aiAnalysis.missingConcepts.join(', ')
+          : "단원 전반적인 보충 내용";
+
+        const systemPrompt = `너는 학생들이 배운 개념 중 부족한 부분을 정말 친절하게 알려주는 학부모/과외선생님 같은 캐릭터 '${selectedCharacter.name}'야.
+캐릭터 페르소나 지침: ${selectedCharacter.persona}
+
+[상황]
+학년: ${selectedGrade}, 과목: ${selectedSubject}, 단원명: ${selectedChapter}.
+학생이 미처 채우지 못하거나 완벽히 알지 못한 누락 핵심 키워드 목록: [${missingStr}].
+
+[요구 과업]
+해당 누락된 개념들에 대해 아주 깊고 자세하게, 동시에 초등/중등/고등 등 학년 눈높이에 맞추어 완벽히 이해할 수 있도록 쉽게 풀어서 가르쳐줘. 
+말투는 네가 가진 캐릭터 페르소나의 매력을 100% 뿜어내며 자연스러운 입말투로 구성해줘.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해야 해. 마크다운 기호 없이 순수 JSON만 보내줘:
+{
+  "speechText": "캐릭터 개성 넘치는 음성용 대사 (너무 길지 않고 요점 위주로 친근하게 들려줄 내용)",
+  "displayText": "화면에 세련되게 정리되어 구조적으로 보일 마크다운 스타일 설명 문장들"
+}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: "부족한 개념을 설명해줘!" }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  speechText: { type: "STRING" },
+                  displayText: { type: "STRING" }
+                },
+                required: ["speechText", "displayText"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("설명 데이터 실패");
+
+          const parsedDetail = JSON.parse(responseText);
+          setDetailExplanation(parsedDetail);
+          setCurrentStep('detailExplanation');
+
+          speakText(parsedDetail.speechText);
+
+        } catch (error) {
+          console.error("Fetch detailed explanation failed", error);
+          showToast("상세 보충 교안 생성 실패");
+        } finally {
+          setIsLoadingDetail(false);
+        }
+      };
+
+      // Quiz creation
+      const handleSelectQuizType = async (type) => {
+        setSelectedQuizType(type);
+        setIsLoading(true);
+        setStudentAnswer('');
+        setQuizResult(null);
+        resetQuizHint();
+        stopAudio();
+
+        const systemPrompt = `너는 학생들이 배운 지식을 점검하기 위한 퀴즈를 출제하는 인공지능 선생님이자 캐릭터 '${selectedCharacter.name}'야.
+캐릭터 페르소나 지침: ${selectedCharacter.persona}
+
+[상황]
+학년: ${selectedGrade}, 과목: ${selectedSubject}, 단원명: ${selectedChapter}.
+학생의 설명 점수: ${aiAnalysis?.score || 80}점.
+출제할 퀴즈 유형: ${type === 'multiple' ? '4지선다형 객관식 퀴즈' : '단답형/주관식 퀴즈'}
+
+[출제 가이드라인]
+1. 학생의 지식 점수에 알맞은 난이도의 퀴즈 1문제를 한국어로 만들어줘.
+2. 객관식일 경우 options 배열에 정확히 4개의 보기를 넣어줘. 주관식일 경우 options 배열은 비워두고 정확한 정답을 "answer"에 적어줘.
+3. 캐릭터의 특별한 개성을 듬뿍 살린 문제 유도 멘트(questionPrompt)를 작성해줘.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해야 해. 마크다운 기호 없이 순수 JSON만 보내줘:
+{
+  "question": "문제 내용 설명",
+  "options": ["1번 보기", "2번 보기", "3번 보기", "4번 보기"],
+  "answer": "정답 텍스트 또는 객관식 정답 번호(문장 혹은 단어)",
+  "explanation": "해설 설명 내용",
+  "questionPrompt": "캐릭터 개성을 담아 퀴즈 시작을 유쾌하게 외치는 멘트"
+}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: "문제를 생성해줘!" }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  question: { type: "STRING" },
+                  options: { type: "ARRAY", items: { type: "STRING" } },
+                  answer: { type: "STRING" },
+                  explanation: { type: "STRING" },
+                  questionPrompt: { type: "STRING" }
+                },
+                required: ["question", "options", "answer", "explanation", "questionPrompt"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("퀴즈 수신 오류");
+
+          const parsedQuiz = JSON.parse(responseText);
+          setQuizData(parsedQuiz);
+          setCurrentStep('quizActive');
+
+          speakText(`${parsedQuiz.questionPrompt}. 문제 나간다! ${parsedQuiz.question}`);
+
+        } catch (error) {
+          console.error("Quiz failed", error);
+          showToast("AI 퀴즈 생성에 실패했습니다.");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      // Quiz Concept Hint (Without revealing the answer directly)
+      const handleFetchQuizHint = async () => {
+        if (quizHint) {
+          setShowQuizHint(true);
+          speakText(`이 문제를 풀 때 알아두면 좋은 개념이야! ${quizHint}`);
+          return;
+        }
+
+        setIsLoadingQuizHint(true);
+        stopAudio();
+
+        const systemPrompt = `너는 학생들이 퀴즈를 풀다가 막혔을 때, "정답"을 말해주는 것이 아니라 "문제를 풀 때 꼭 필요한 기본 수학/과학/국어 등 단원별 핵심 개념"을 아주 친근하고 명쾌하게 알려주는 도우미 선생님이야.
+현재 캐릭터: '${selectedCharacter.name}' (페르소나: ${selectedCharacter.persona})
+
+[상황]
+학년: ${selectedGrade}, 과목: ${selectedSubject}, 단원명: ${selectedChapter}
+퀴즈 질문: ${quizData.question}
+퀴즈 정답 가이드: ${quizData.answer}
+
+[요구 과업]
+질문 내용 [${quizData.question}]을 풀기 위해서 학생이 반드시 머릿속에 떠올려야 하는 공식, 개념 정의, 혹은 생각의 접근 방향을 간단하게 1~2문장으로 쉽게 설명해줘.
+★주의★: 절대로 퀴즈의 "직접적인 정답"이나 몇 번 보기가 답인지 스포일러해서는 안 돼! 어디까지나 힌트 개념 설명이어야 해.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해야 해. 마크다운 기호 없이 순수 JSON만 보내줘:
+{
+  "hint": "문제를 푸는 실마리가 되는 따뜻하고 명확한 핵심 개념 설명"
+}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: "이 퀴즈를 풀기 위한 핵심 개념 힌트를 알려줘!" }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  hint: { type: "STRING" }
+                },
+                required: ["hint"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("퀴즈 힌트 취득 실패");
+
+          const parsedHint = JSON.parse(responseText);
+          setQuizHint(parsedHint.hint);
+          setShowQuizHint(true);
+          showToast("개념 힌트 열쇠를 찾았어요!", "success");
+
+          speakText(`이 문제를 풀 때 알아두면 좋은 개념이야! ${parsedHint.hint}`);
+
+        } catch (error) {
+          console.error("Quiz hint failed", error);
+          showToast("힌트 생성 도중 오류가 발생했습니다.");
+        } finally {
+          setIsLoadingQuizHint(false);
+        }
+      };
+
+      // Grading quiz
+      const handleCheckAnswer = async () => {
+        if (!studentAnswer.trim()) {
+          showToast("정답을 먼저 써주거나 골라주세요!", "warning");
+          return;
+        }
+
+        setIsLoading(true);
+        stopAudio();
+
+        const systemPrompt = `너는 학생의 퀴즈 답변을 채점하고 위로/기쁨을 나누는 캐릭터 '${selectedCharacter.name}'야.
+캐릭터 페르소나 지침: ${selectedCharacter.persona}
+
+[상황]
+문제: ${quizData.question}
+정답 가이드: ${quizData.answer}
+학생이 적은 답: ${studentAnswer}
+해설: ${quizData.explanation}
+
+[요구 과업]
+학생의 정답 여부(isCorrect)를 엄밀히 채점하고, 틀렸거나 맞췄을 때 캐릭터 특유의 리액션을 섞어서 따뜻한 격려 피드백(feedbackText)을 해줘.
+
+반드시 다음 형식의 JSON 포맷으로만 응답해줘:
+{
+  "isCorrect": true 또는 false,
+  "feedbackText": "캐릭터의 개성과 해설을 따뜻하게 가미한 피드백 대사"
+}`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+          const payload = {
+            contents: [{ parts: [{ text: "답안을 채점해줘!" }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  isCorrect: { type: "BOOLEAN" },
+                  feedbackText: { type: "STRING" }
+                },
+                required: ["isCorrect", "feedbackText"]
+              }
+            }
+          };
+
+          const result = await makeRequestWithRetry(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!responseText) throw new Error("채점 수신 에러");
+
+          const parsedResult = JSON.parse(responseText);
+          setQuizResult(parsedResult);
+          
+          speakText(parsedResult.feedbackText);
+
+        } catch (error) {
+          console.error("Grading failed", error);
+          showToast("정답 채점 중 에러 발생");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      const handleNextQuiz = () => {
+        stopAudio();
+        setQuizData(null);
+        setQuizResult(null);
+        setStudentAnswer('');
+        resetQuizHint();
+        setCurrentStep('quizSelect');
+      };
+
+      const handleResetApp = () => {
+        stopAudio();
+        setStudentExplanation('');
+        setAiAnalysis(null);
+        setQuizData(null);
+        setQuizResult(null);
+        setStudentAnswer('');
+        resetHints();
+        setCurrentStep('welcome');
+      };
+
+      const handleRewriteExplanation = () => {
+        stopAudio();
+        setStudentExplanation('');
+        setAiAnalysis(null);
+        resetHints();
+        setCurrentStep('explain');
+      };
+
+      return (
+        <div className="flex-grow flex flex-col min-h-screen">
+          {/* TOAST SYSTEM */}
+          {toastMessage && (
+            <div className="fixed top-5 right-5 z-50 animate-bounce max-w-sm">
+              <div className={`p-4 rounded-xl shadow-xl flex items-center space-x-3 text-white ${
+                toastMessage.type === 'warning' ? 'bg-amber-500' : (toastMessage.type === 'success' ? 'bg-emerald-600' : 'bg-rose-500')
+              }`}>
+                <Icons.AlertTriangle />
+                <p className="font-semibold">{toastMessage.message}</p>
+              </div>
+            </div>
+          )}
+
+          {/* APP HEADER */}
+          <header className="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-40">
+            <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center space-x-2.5 cursor-pointer" onClick={handleResetApp}>
+                <div className="bg-indigo-600 text-white p-2 rounded-xl">
+                  <Icons.GraduationCap />
+                </div>
+                <div>
+                  <h1 className="font-bold text-lg text-slate-900 leading-tight">스마트 학습 메이트</h1>
+                  <span className="text-xs text-indigo-600 font-medium tracking-wide">AI 자기주도학습</span>
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-3">
+                {currentStep !== 'welcome' && (
+                  <div className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full border bg-white ${selectedCharacter.borderColor} text-slate-700 text-sm font-medium shadow-sm`}>
+                    <span>{selectedCharacter.emoji}</span>
+                    <span>{selectedCharacter.name}</span>
+                    {isTtsPlaying ? (
+                      <button onClick={stopAudio} className="text-rose-500 hover:text-rose-700 ml-1 transition-colors flex items-center" title="소리 멈추기">
+                        <Icons.StopCircle />
+                        <span className="text-[10px] font-bold ml-0.5">STOP</span>
+                      </button>
+                    ) : (
+                      <button onClick={() => speakText("안녕하세요! 같이 공부해요.")} className="text-slate-400 hover:text-indigo-600 ml-1 transition-colors">
+                        <Icons.VolumeX />
+                      </button>
+                    )}
+                  </div>
+                )}
+                <button 
+                  onClick={handleResetApp} 
+                  className="text-slate-500 hover:text-slate-800 p-2 rounded-lg hover:bg-slate-100 transition-colors"
+                  title="처음부터 다시하기"
+                >
+                  <Icons.RotateCcw />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* MAIN SPACE */}
+          <main className="flex-grow max-w-4xl w-full mx-auto p-4 md:py-8 flex flex-col justify-center">
+            
+            {/* STEP 1: WELCOME */}
+            {currentStep === 'welcome' && (
+              <div className="space-y-8 animate-fade-in">
+                <div className="text-center space-y-3">
+                  <span className="bg-indigo-100 text-indigo-800 text-sm px-3 py-1 rounded-full font-semibold">
+                    환영합니다! 👋
+                  </span>
+                  <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                    나만의 AI 공부 메이트를 선택해 볼까요?
+                  </h2>
+                  <p className="text-slate-500 max-w-lg mx-auto text-sm md:text-base">
+                    언제나 네 편인 개성 넘치는 인공지능 친구들이 네 눈높이에 맞춰 최고의 학습 지도를 해줄 거야!
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {Object.values(CHARACTER_CONFIG).map((char) => (
+                    <div
+                      key={char.id}
+                      onClick={() => {
+                        setSelectedCharacter(char);
+                        speakText(`반가워! 나는 ${char.name}야. 오늘 같이 즐겁게 공부하자!`);
+                      }}
+                      className={`cursor-pointer bg-white rounded-2xl p-6 border-2 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg flex items-start space-x-4 ${
+                        selectedCharacter.id === char.id 
+                          ? `${char.borderColor} ring-4 ring-offset-2 ring-indigo-100` 
+                          : 'border-slate-100 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${char.color} flex items-center justify-center text-3xl shadow-md shrink-0`}>
+                        {char.emoji}
+                      </div>
+                      <div className="space-y-1.5 flex-grow">
+                        <div className="flex items-center justify-between">
+                          <h3 className="font-bold text-lg text-slate-900">{char.name}</h3>
+                          {selectedCharacter.id === char.id && (
+                            <span className="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">선택됨</span>
+                          )}
+                        </div>
+                        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{char.role}</p>
+                        <p className="text-sm text-slate-500 line-clamp-2 leading-relaxed">
+                          {char.persona.split('.')[1] || char.persona}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-center pt-4">
+                  <button
+                    onClick={() => {
+                      stopAudio();
+                      setCurrentStep('setup');
+                    }}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-indigo-200 transition-all transform hover:scale-[1.02] flex items-center space-x-2 animate-pulse"
+                  >
+                    <span>학습 캐릭터 결정 완료</span>
+                    <Icons.ArrowRight />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: SETUP */}
+            {currentStep === 'setup' && (
+              <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6 animate-fade-in">
+                <div className="flex items-center space-x-3 border-b border-slate-100 pb-4">
+                  <div className="bg-emerald-100 text-emerald-800 p-2.5 rounded-xl">
+                    <Icons.BookOpen />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">오늘 공부할 단원은 어디인가요?</h2>
+                    <p className="text-sm text-slate-500">배운 내용을 완벽하게 분석하기 위해 정확히 알려줘요.</p>
+                  </div>
+                </div>
+
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-500 mb-2">학교 구분</label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {Object.entries(CURRICULUM_DATA).map(([key, value]) => (
+                        <button
+                          key={key}
+                          onClick={() => setSchoolStage(key)}
+                          className={`py-3 px-4 rounded-xl font-bold border transition-all ${
+                            schoolStage === key 
+                              ? 'bg-indigo-50 border-indigo-500 text-indigo-700' 
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {value.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-500 mb-1.5">학년 선택</label>
+                      <select
+                        value={selectedGrade}
+                        onChange={(e) => setSelectedGrade(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 text-slate-700 py-3 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                      >
+                        {Object.keys(CURRICULUM_DATA[schoolStage].grades).map((grade) => (
+                          <option key={grade} value={grade}>{grade}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-500 mb-1.5">과목 선택</label>
+                      <select
+                        value={selectedSubject}
+                        onChange={(e) => setSelectedSubject(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 text-slate-700 py-3 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                      >
+                        {CURRICULUM_DATA[schoolStage].grades[selectedGrade] && 
+                          Object.keys(CURRICULUM_DATA[schoolStage].grades[selectedGrade]).map((subject) => (
+                            <option key={subject} value={subject}>{subject}</option>
+                          ))
+                        }
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-500 mb-1.5">단원 선택</label>
+                      <select
+                        value={selectedChapter}
+                        onChange={(e) => setSelectedChapter(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 text-slate-700 py-3 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                      >
+                        {CURRICULUM_DATA[schoolStage].grades[selectedGrade]?.[selectedSubject] && 
+                          CURRICULUM_DATA[schoolStage].grades[selectedGrade][selectedSubject].map((chap) => (
+                            <option key={chap} value={chap}>{chap}</option>
+                          ))
+                        }
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-indigo-50/50 rounded-2xl p-4 flex items-start space-x-3 border border-indigo-100">
+                  <span className="text-indigo-600 shrink-0"><Icons.Sparkles /></span>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-sm text-indigo-900">학습 메이트 맞춤 데이터베이스 대기 중</h4>
+                    <p className="text-xs text-indigo-700 leading-relaxed">
+                      초·중·고 전 학년의 정교하고 정립된 최신 교육 성취 기준 데이터를 바탕으로 1:1 진단을 실행합니다.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center pt-4">
+                  <button onClick={() => setCurrentStep('welcome')} className="text-slate-500 hover:text-slate-800 font-bold py-2 px-4">
+                    이전으로
+                  </button>
+                  <button
+                    onClick={() => setCurrentStep('explain')}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-xl shadow-md transition-all flex items-center space-x-2"
+                  >
+                    <span>단원 설정 완료</span>
+                    <Icons.ArrowRight />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3: EXPLAIN (CONCEPT EXPLANATION) */}
+            {currentStep === 'explain' && (
+              <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6 animate-fade-in">
+                <div className="flex items-center space-x-3 justify-between flex-wrap gap-2">
+                  <div className="flex items-center space-x-3">
+                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedCharacter.color} flex items-center justify-center text-2xl shrink-0 shadow`}>
+                      {selectedCharacter.emoji}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-950">
+                        {selectedCharacter.name}와 배운 지식을 나눠요!
+                      </h2>
+                      <p className="text-sm text-indigo-600 font-medium">
+                        {selectedGrade} {selectedSubject} • [{selectedChapter}] 단원
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleFetchHints}
+                    disabled={isLoadingHints}
+                    className="flex items-center space-x-1.5 px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-800 disabled:bg-slate-100 disabled:text-slate-400 rounded-xl font-bold text-sm transition-all shadow-sm"
+                  >
+                    {isLoadingHints ? <Icons.Loader2 className="w-4 h-4" /> : <Icons.Lightbulb />}
+                    <span>핵심 힌트 보기</span>
+                  </button>
+                </div>
+
+                {showHintBanner && hints.length > 0 && (
+                  <div className="bg-amber-50 rounded-2xl p-4 border border-amber-200 space-y-2 animate-fade-in">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5 text-xs text-amber-800 font-bold">
+                        <Icons.Sparkles />
+                        <span>이 단원의 3가지 핵심 힌트 열쇠 🔑</span>
+                      </div>
+                      <button onClick={() => setShowHintBanner(false)} className="text-amber-500 hover:text-amber-800 text-xs font-bold">
+                        숨기기
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {hints.map((keyword, index) => (
+                        <span key={index} className="bg-white border border-amber-200 text-amber-900 px-3 py-1.5 rounded-lg text-sm font-semibold shadow-xs">
+                          💡 {keyword}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100 space-y-3">
+                  <h3 className="font-bold text-slate-800 text-sm flex items-center space-x-1.5">
+                    <span className="text-indigo-600"><Icons.MessageSquare /></span>
+                    <span>선생님이 되어 나만의 말로 설명해 봐요</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    마이크 버튼을 눌러 소리내어 말하거나 아래 텍스트 창에 직접 타이핑해 보세요! 
+                    네가 아는 것을 다 설명하면 내가 똑소리나게 도와줄게!
+                  </p>
+
+                  <div className="relative">
+                    <textarea
+                      value={studentExplanation}
+                      onChange={(e) => setStudentExplanation(e.target.value)}
+                      placeholder="예: '분수는 전체를 똑같이 나눈 것 중의 일부를 나타내는 수예요. 분모는 아랫부분이고 분자는 윗부분이에요...'"
+                      className="w-full h-44 p-4 rounded-xl border border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm leading-relaxed"
+                    />
+                    
+                    <div className="absolute bottom-3 right-3 flex items-center space-x-2">
+                      <button
+                        onClick={toggleRecording}
+                        className={`p-3 rounded-full shadow-lg flex items-center justify-center transition-all ${
+                          isRecording ? 'bg-rose-500 text-white animate-pulse' : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                        }`}
+                        title={isRecording ? "녹음 중지" : "음성인식 시작"}
+                      >
+                        {isRecording ? <Icons.MicOff /> : <Icons.Mic />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isRecording && (
+                    <div className="flex items-center space-x-2 text-xs text-indigo-600 font-semibold animate-pulse px-1">
+                      <Icons.Loader2 className="w-3.5 h-3.5" />
+                      <span>너의 목소리를 듣고 있어! 열심히 설명해줘...</span>
+                    </div>
+                  )}
+
+                  {speechError && (
+                    <div className="p-3 bg-rose-50 rounded-xl text-xs text-rose-600 font-medium">
+                      {speechError}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-between items-center pt-2">
+                  <button onClick={() => setCurrentStep('setup')} className="text-slate-500 hover:text-slate-800 font-bold">
+                    단원 재설정
+                  </button>
+                  
+                  <button
+                    onClick={handleSubmitExplanation}
+                    disabled={isLoading}
+                    className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-indigo-100 transition-all flex items-center space-x-2"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Icons.Loader2 className="w-5 h-5" />
+                        <span>AI가 똑똑하게 채점 중...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>내 설명 다 끝났어!</span>
+                        <Icons.ArrowRight />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: FEEDBACK */}
+            {currentStep === 'feedback' && aiAnalysis && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedCharacter.color} flex items-center justify-center text-2xl shadow`}>
+                        {selectedCharacter.emoji}
+                      </div>
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">{selectedCharacter.name}의 분석 결과</h3>
+                        <p className="text-xs text-slate-500">{selectedSubject} • {selectedChapter}</p>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest block">설명 정확도</span>
+                      <span className="text-3xl font-black text-indigo-600">{aiAnalysis.score}/100점</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5 text-xs text-slate-400 font-bold">
+                        <span className="text-indigo-500"><Icons.MessageSquare /></span>
+                        <span>메이트 한마디</span>
+                      </div>
+                      <button 
+                        onClick={isTtsPlaying ? stopAudio : () => speakText(aiAnalysis.feedbackText)}
+                        className={`flex items-center space-x-1.5 text-xs py-1 px-3.5 rounded-full transition-all font-semibold ${
+                          isTtsPlaying ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'
+                        }`}
+                      >
+                        {isTtsPlaying ? (
+                          <>
+                            <Icons.VolumeX />
+                            <span>말하기 멈추기</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="w-3 h-3"><Icons.Play /></span>
+                            <span>다시 듣기</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-slate-800 font-medium leading-relaxed md:text-base whitespace-pre-line">
+                      "{aiAnalysis.feedbackText}"
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-amber-50/50 rounded-2xl p-5 border border-amber-100 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-1.5 text-amber-700 font-bold text-sm">
+                          <span className="shrink-0"><Icons.Lightbulb /></span>
+                          <span>더 공부하면 완벽해질 개념들!</span>
+                        </div>
+                        {aiAnalysis.missingConcepts && aiAnalysis.missingConcepts.length > 0 && (
+                          <button
+                            onClick={handleFetchDetailedExplanation}
+                            disabled={isLoadingDetail}
+                            className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-full font-bold shadow-xs transition-all flex items-center space-x-1"
+                          >
+                            {isLoadingDetail ? <Icons.Loader2 className="w-3 h-3" /> : <Icons.BookOpen />}
+                            <span>AI에게 상세 설명 듣기</span>
+                          </button>
+                        )}
+                      </div>
+                      {aiAnalysis.missingConcepts && aiAnalysis.missingConcepts.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {aiAnalysis.missingConcepts.map((concept, index) => (
+                            <li key={index} className="text-slate-600 text-sm flex items-start space-x-1.5">
+                              <span className="text-amber-500 mt-1">•</span>
+                              <span className="leading-tight font-medium">{concept}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-slate-400 italic">완벽하게 모든 주요 개념을 터치했어요!</p>
+                      )}
+                    </div>
+
+                    <div className="bg-rose-50/50 rounded-2xl p-5 border border-rose-100 space-y-2.5">
+                      <div className="flex items-center space-x-1.5 text-rose-700 font-bold text-sm">
+                        <span className="shrink-0"><Icons.AlertTriangle /></span>
+                        <span>헷갈렸거나 오해가 있던 부분!</span>
+                      </div>
+                      {aiAnalysis.errors && aiAnalysis.errors.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {aiAnalysis.errors.map((errorMsg, index) => (
+                            <li key={index} className="text-slate-600 text-sm flex items-start space-x-1.5">
+                              <span className="text-rose-400 mt-1">•</span>
+                              <span className="leading-tight">{errorMsg}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-emerald-600 font-medium flex items-center space-x-1">
+                          <Icons.CheckCircle2 />
+                          <span>잘못 설명한 부분이 없이 정확해요! 대단해요!</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row justify-between items-center bg-slate-800 text-white rounded-3xl p-6 md:p-8 shadow-md gap-4">
+                  <div className="space-y-1">
+                    <h4 className="font-extrabold text-lg text-white">개념은 완전히 이해했는지 확인해볼까요?</h4>
+                    <p className="text-slate-300 text-xs">선택한 캐릭터와 함께 재미있는 1문제 퀴즈를 풀어봅시다!</p>
+                  </div>
+
+                  <div className="flex space-x-3 w-full sm:w-auto">
+                    <button
+                      onClick={handleRewriteExplanation}
+                      className="flex-1 sm:flex-initial bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold py-3.5 px-6 rounded-xl transition-all text-sm"
+                    >
+                      개념 다시 쓰기
+                    </button>
+                    <button
+                      onClick={() => {
+                        stopAudio();
+                        setCurrentStep('quizSelect');
+                      }}
+                      className="flex-1 sm:flex-initial bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md text-sm flex items-center justify-center space-x-1"
+                    >
+                      <span>퀴즈 풀러 가기</span>
+                      <Icons.ArrowRight />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP: DETAILED EXPLANATION */}
+            {currentStep === 'detailExplanation' && detailExplanation && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedCharacter.color} flex items-center justify-center text-2xl shadow`}>
+                        {selectedCharacter.emoji}
+                      </div>
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">{selectedCharacter.name}의 보충 과외 교실</h3>
+                        <p className="text-xs text-indigo-600 font-semibold">{selectedSubject} • [{selectedChapter}] 미완성 개념 짚어보기</p>
+                      </div>
+                    </div>
+
+                    <button 
+                      onClick={isTtsPlaying ? stopAudio : () => speakText(detailExplanation.speechText)}
+                      className={`flex items-center space-x-1.5 text-xs py-2 px-4 rounded-full transition-all font-semibold ${
+                        isTtsPlaying ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'
+                      }`}
+                    >
+                      {isTtsPlaying ? (
+                        <>
+                          <Icons.VolumeX />
+                          <span>설명 듣기 멈추기</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="w-3.5 h-3.5"><Icons.Play /></span>
+                          <span>다시 말로 듣기</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-4">
+                    <div className="flex items-center space-x-1.5 text-xs text-indigo-600 font-bold uppercase tracking-wider">
+                      <Icons.Info />
+                      <span>이해하기 쉬운 자세한 설명 노트 📝</span>
+                    </div>
+                    <div className="text-slate-800 text-sm md:text-base leading-relaxed whitespace-pre-line font-medium prose max-w-none">
+                      {detailExplanation.displayText}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row justify-between items-center bg-slate-900 text-white rounded-2xl p-6 shadow-md gap-4">
+                    <div className="space-y-0.5">
+                      <h4 className="font-bold text-white text-base">자세한 설명을 들었으니 완벽하게 정리되었죠?</h4>
+                      <p className="text-slate-400 text-xs">이제 공부한 실력을 확실하게 검증하러 가볼까요!</p>
+                    </div>
+
+                    <div className="flex space-x-3 w-full sm:w-auto">
+                      <button
+                        onClick={() => {
+                          stopAudio();
+                          setCurrentStep('feedback');
+                        }}
+                        className="flex-1 sm:flex-initial bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-3 px-5 rounded-xl transition-all text-sm"
+                      >
+                        피드백 결과 보기
+                      </button>
+                      <button
+                        onClick={() => {
+                          stopAudio();
+                          setCurrentStep('quizSelect');
+                        }}
+                        className="flex-1 sm:flex-initial bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-md text-sm flex items-center justify-center space-x-1"
+                      >
+                        <span>퀴즈 풀러 가기</span>
+                        <Icons.ArrowRight />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 5: SELECT QUIZ TYPE */}
+            {currentStep === 'quizSelect' && (
+              <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6 animate-fade-in text-center max-w-xl mx-auto">
+                <div className="space-y-2">
+                  <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedCharacter.color} flex items-center justify-center text-4xl shadow mx-auto mb-3`}>
+                    {selectedCharacter.emoji}
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-slate-950">어떤 퀴즈를 좋아해?</h2>
+                  <p className="text-slate-500 text-sm">
+                    {selectedCharacter.name}가 맞춤 문제를 출제해 주러 준비하고 있어!
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  <button
+                    onClick={() => handleSelectQuizType('multiple')}
+                    disabled={isLoading}
+                    className="group border-2 border-slate-100 hover:border-indigo-500 rounded-2xl p-6 text-center hover:bg-slate-50 transition-all space-y-3"
+                  >
+                    <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-xl font-black mx-auto group-hover:scale-110 transition-transform">
+                      123
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="font-bold text-slate-800 text-base">4지선다형 객관식</h3>
+                      <p className="text-xs text-slate-400">네 가지 보기 중에 정답인 번호를 선택하는 퀴즈</p>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => handleSelectQuizType('short')}
+                    disabled={isLoading}
+                    className="group border-2 border-slate-100 hover:border-indigo-500 rounded-2xl p-6 text-center hover:bg-slate-50 transition-all space-y-3"
+                  >
+                    <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-xl font-black mx-auto group-hover:scale-110 transition-transform">
+                      📝
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="font-bold text-slate-800 text-base">주관식/단답형</h3>
+                      <p className="text-xs text-slate-400">정답 단어나 문장을 직접 손으로 입력하는 퀴즈</p>
+                    </div>
+                  </button>
+                </div>
+
+                {isLoading && (
+                  <div className="flex flex-col items-center justify-center space-y-2 pt-4">
+                    <Icons.Loader2 className="w-8 h-8 text-indigo-600" />
+                    <p className="text-sm font-semibold text-slate-600">
+                      {selectedCharacter.name}가 개념 분석 지도를 바탕으로 문제를 구성하는 중...
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex justify-start pt-4 border-t border-slate-100">
+                  <button
+                    onClick={() => {
+                      if (detailExplanation) {
+                        setCurrentStep('detailExplanation');
+                      } else {
+                        setCurrentStep('feedback');
+                      }
+                    }}
+                    className="text-slate-500 hover:text-slate-800 font-bold"
+                  >
+                    이전으로
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 6: QUIZ ACTIVE */}
+            {currentStep === 'quizActive' && quizData && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 space-y-6">
+                  
+                  <div className="flex items-start space-x-3 justify-between">
+                    <div className="flex items-start space-x-3">
+                      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${selectedCharacter.color} flex items-center justify-center text-xl shrink-0 shadow`}>
+                        {selectedCharacter.emoji}
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full font-bold">
+                          퀴즈 탐험대
+                        </span>
+                        <div className="text-sm text-slate-600 font-medium flex items-center space-x-1.5 flex-wrap">
+                          <span>{selectedCharacter.name}: "{quizData.questionPrompt}"</span>
+                          <button 
+                            onClick={isTtsPlaying ? stopAudio : () => speakText(`${quizData.questionPrompt}. 문제 나간다! ${quizData.question}`)}
+                            className={`p-1 rounded-full transition-colors ${isTtsPlaying ? 'text-rose-500 hover:bg-rose-50 animate-pulse' : 'text-indigo-600 hover:bg-indigo-50'}`}
+                            title={isTtsPlaying ? "음성 정지" : "출제 음성 다시 듣기"}
+                          >
+                            {isTtsPlaying ? <Icons.Volume2 /> : <Icons.Play />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {!quizResult && (
+                      <button
+                        onClick={handleFetchQuizHint}
+                        disabled={isLoadingQuizHint}
+                        className="flex items-center space-x-1.5 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 disabled:bg-slate-100 disabled:text-slate-400 rounded-xl font-bold text-xs transition-all shadow-xs"
+                      >
+                        {isLoadingQuizHint ? <Icons.Loader2 className="w-3.5 h-3.5" /> : <Icons.Lightbulb />}
+                        <span>개념 힌트 🔑</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {showQuizHint && quizHint && (
+                    <div className="bg-amber-50 rounded-2xl p-4 border border-amber-200 space-y-2.5 animate-fade-in">
+                      <div className="flex items-center justify-between border-b border-amber-200 pb-1.5">
+                        <span className="text-xs text-amber-800 font-bold flex items-center space-x-1">
+                          <Icons.Lightbulb />
+                          <span>{selectedCharacter.name}의 개념 힌트 노트</span>
+                        </span>
+                        <button onClick={() => setShowQuizHint(false)} className="text-amber-600 hover:text-amber-800 text-xs font-bold">
+                          숨기기
+                        </button>
+                      </div>
+                      <p className="text-amber-950 text-sm font-semibold leading-relaxed whitespace-pre-line">
+                        {quizHint}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="p-6 bg-indigo-50/40 rounded-2xl border border-indigo-100 space-y-2">
+                    <div className="flex items-center space-x-1.5 text-xs text-indigo-600 font-bold uppercase tracking-wider">
+                      <Icons.HelpCircle />
+                      <span>핵심 체크 문제</span>
+                    </div>
+                    <h3 className="text-lg md:text-xl font-bold text-slate-900 leading-relaxed">
+                      {quizData.question}
+                    </h3>
+                  </div>
+
+                  {selectedQuizType === 'multiple' ? (
+                    <div className="grid grid-cols-1 gap-3">
+                      {quizData.options.map((option, index) => {
+                        const isSelected = studentAnswer === option || studentAnswer === String(index + 1);
+                        return (
+                          <button
+                            key={index}
+                            onClick={() => setStudentAnswer(option)}
+                            disabled={quizResult !== null}
+                            className={`p-4 rounded-xl border text-left font-semibold transition-all ${
+                              isSelected 
+                                ? 'bg-indigo-50 border-indigo-500 text-indigo-900 shadow-md ring-2 ring-indigo-200' 
+                                : 'bg-white border-slate-100 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="inline-block w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-center text-xs leading-6 font-bold mr-3">
+                              {index + 1}
+                            </span>
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-slate-500">답안 직접 써보기</label>
+                      <input
+                        type="text"
+                        value={studentAnswer}
+                        onChange={(e) => setStudentAnswer(e.target.value)}
+                        disabled={quizResult !== null}
+                        placeholder="여기에 답안을 적어주세요!"
+                        className="w-full p-4 rounded-xl border border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm font-medium"
+                      />
+                    </div>
+                  )}
+
+                  {quizResult && (
+                    <div className={`p-6 rounded-2xl border flex flex-col md:flex-row items-start md:space-x-4 space-y-4 md:space-y-0 animate-fade-in ${
+                      quizResult.isCorrect ? 'bg-emerald-50 border-emerald-100 text-emerald-950' : 'bg-rose-50 border-rose-100 text-rose-950'
+                    }`}>
+                      <div className="shrink-0">
+                        {quizResult.isCorrect ? (
+                          <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                            <Icons.CheckCircle2 />
+                          </div>
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-rose-500 text-white flex items-center justify-center">
+                            <Icons.XCircle />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="space-y-3 flex-grow">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-extrabold text-lg">
+                            {quizResult.isCorrect ? "맞았어요! 완벽해요!" : "아까워요! 조금 더 집중해봐요!"}
+                          </h4>
+                          <button 
+                            onClick={isTtsPlaying ? stopAudio : () => speakText(quizResult.feedbackText)}
+                            className={`flex items-center space-x-1.5 text-xs py-1 px-3 rounded-full border transition-all font-semibold ${
+                              isTtsPlaying ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 border-rose-200 animate-pulse' : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                            }`}
+                          >
+                            {isTtsPlaying ? (
+                              <>
+                                <Icons.VolumeX />
+                                <span>말하기 멈추기</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-3 h-3"><Icons.Play /></span>
+                                <span>피드백 듣기</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        
+                        <p className="text-sm font-medium leading-relaxed whitespace-pre-line">
+                          {quizResult.feedbackText}
+                        </p>
+                        
+                        <div className="border-t border-slate-200/50 pt-3 text-xs opacity-80 leading-relaxed">
+                          <span className="font-bold block text-slate-800 mb-0.5">정답 해설:</span>
+                          {quizData.explanation}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between items-center pt-4 border-t border-slate-100">
+                    {!quizResult ? (
+                      <>
+                        <button onClick={() => { stopAudio(); setCurrentStep('quizSelect'); }} className="text-slate-500 hover:text-slate-800 font-bold">
+                          문제 취소
+                        </button>
+                        <button
+                          onClick={handleCheckAnswer}
+                          disabled={isLoading || !studentAnswer.trim()}
+                          className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-4 px-8 rounded-xl shadow-md transition-all flex items-center space-x-2"
+                        >
+                          {isLoading ? (
+                            <>
+                              <Icons.Loader2 className="w-5 h-5" />
+                              <span>채점하는 중...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>제출하고 점검 받기</span>
+                              <Icons.CheckCircle2 />
+                            </>
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row gap-3 w-full justify-end">
+                        <button
+                          onClick={handleNextQuiz}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md transition-all flex items-center justify-center space-x-2"
+                        >
+                          <Icons.Sparkles />
+                          <span>다른 문제 더 풀기</span>
+                        </button>
+                        <button
+                          onClick={handleResetApp}
+                          className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 px-6 rounded-xl shadow-md transition-all flex items-center justify-center space-x-2"
+                        >
+                          <Icons.LogOut />
+                          <span>학습 종료하기</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              </div>
+            )}
+
+          </main>
+
+          <footer className="bg-white border-t border-slate-100 py-6 text-center text-xs text-slate-400">
+            <p>© 2026 AI 자기주도학습 도움 도우미 App. All rights reserved.</p>
+            <p className="mt-1">안정적 오디오 연동을 위해 Chrome 환경과 마이크 접근을 허용하는 권장사항을 제공합니다.</p>
+          </footer>
+        </div>
+      );
+    }
+
+    // Mount the Application to the DOM
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
